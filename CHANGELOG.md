@@ -3,6 +3,12 @@
 What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
 those who use Smooth: what they will notice, in plain words.
 
+## 0.6.1
+
+### New
+
+- Paired Bluetooth devices in Quick Settings now show their purpose (such as audio, mic, or input) and battery level when available, and can be connected or disconnected by clicking the device row.
+
 ## 0.6.0
 
 ### New
