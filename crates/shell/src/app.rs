@@ -959,8 +959,12 @@ impl App {
             }
             Msg::Net(n) => {
                 if st.net != n {
+                    let connected = st.net.devices.iter().map(|d| (d.addr, d.connected)).ne(n.devices.iter().map(|d| (d.addr, d.connected)));
                     st.net = n;
                     self.dirty |= topic::NET;
+                    if connected {
+                        let _ = self.to.audio.send(audio::Cmd::Refresh);
+                    }
                 }
             }
             Msg::Screens(v) => {
