@@ -411,14 +411,18 @@ pub fn body(ui: &mut Ui, q: Quick) {
         }
         Quick::Bluetooth => {
             for d in &st.net.devices {
-                let mut r = a.cut_top(48.0).inset(12.0, 2.0);
+                let row = a.cut_top(48.0);
+                let state = if d.connected { tr("Connected") } else { tr("Paired") };
+                let sub = if d.usage.is_empty() { state.to_string() } else { format!("{state} {}", d.usage) };
+                ui.spot(row, &d.name, 12.0, Act::BtToggle(d.addr, !d.connected)).detail = sub.clone();
+                let mut r = row.inset(12.0, 2.0);
                 ui.p.icon(g::BLUETOOTH, r.cut_left(20.0), 15.0, if d.connected { c.accent } else { c.dim });
                 r.cut_left(12.0);
                 if let Some(b) = d.battery {
                     ui.right(&smooth_core::i18n::percent(b), r.cut_right(44.0), 12.5, 600, c.dim);
                 }
                 ui.text(&d.name, rect(r.x, r.y + 4.0, r.w, 20.0), 13.0, 600, c.text);
-                ui.text(if d.connected { tr("Connected") } else { tr("Paired") }, rect(r.x, r.y + 22.0, r.w, 16.0), 11.5, 400, c.dim);
+                ui.text(&sub, rect(r.x, r.y + 22.0, r.w, 16.0), 11.5, 400, c.dim);
             }
         }
         Quick::Sound => {
@@ -489,5 +493,31 @@ mod tests {
         st.sound.sessions = vec![smooth_platform::audio::Session { exe: String::new(), volume: 0.5, muted: false, playing: true }; 10];
         assert_eq!(size(&st, ctx, Quick::Main), closed);
         assert_eq!(session_height(&st), 560.0);
+    }
+
+    #[test]
+    fn bluetooth_rows_connect_and_show_their_uses() {
+        use windows::Win32::System::WinRT::*;
+        let queue = DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA };
+        let _queue = unsafe { CreateDispatcherQueueController(queue) }.unwrap();
+        let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
+        let mut st = State::new(Default::default(), look);
+        st.net.devices = vec![
+            smooth_platform::net::Bluetooth { name: "Headphones".into(), connected: false, battery: None, addr: 1, usage: "mic, audio".into() },
+            smooth_platform::net::Bluetooth { name: "Mouse".into(), connected: true, battery: Some(80), addr: 2, usage: "input".into() },
+        ];
+        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let gfx = smooth_compose::Gfx::new().unwrap();
+        let mut spots = vec![];
+        gfx.offscreen(500, 500, 1.0, |p| {
+            p.inner(rect(0.0, 0.0, 500.0, 500.0), |p| {
+                let mut ui = Ui::new(p, &st, ctx);
+                body(&mut ui, Quick::Bluetooth);
+                spots = ui.out.spots.iter().map(|s| (s.label.clone(), s.detail.clone(), s.act.clone())).collect();
+            })
+        })
+        .unwrap();
+        assert!(spots.iter().any(|(l, d, a)| l == "Headphones" && d == "Paired mic, audio" && matches!(a, Act::BtToggle(1, true))));
+        assert!(spots.iter().any(|(l, d, a)| l == "Mouse" && d == "Connected input" && matches!(a, Act::BtToggle(2, false))));
     }
 }
